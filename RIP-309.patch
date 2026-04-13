@@ -1,0 +1,41 @@
+From: FraktalDeFiDAO <fraktaldefi.dao@ud.me>
+Date: Sun, 13 Apr 2026 07:20:00 +0000
+Subject: [PATCH] RIP-309 Phase 1: Fingerprint Check Rotation (4-of-6 per epoch)
+
+This implementation adds rotating measurement freshness to prevent
+Goodhart's Law from hollowing out trust metrics. Phase 1 introduces
+rotating fingerprint checks: 4 of 6 hardware fingerprint checks count
+toward rewards each epoch.
+
+Changes:
+- Added RIP-309 constants: ALL_FINGERPRINT_CHECKS, ACTIVE_CHECKS_PER_EPOCH
+- generate_measurement_nonce(): Deterministic nonce from block hash
+- select_active_checks(): Select 4 of 6 checks using seeded random
+- calculate_effective_fingerprint_score(): Score based on active checks
+- log_active_check_set(): Audit logging for verification
+- get_epoch_seed_for_rip309(): Seed generation with epoch fallback
+- Modified calculate_epoch_rewards_time_aged(): Integrated RIP-309
+- Modified finalize_epoch(): Apply rotation during reward distribution
+- Added fingerprint_data column to miner_attest_recent table
+- Modified record_attestation_success(): Store fingerprint JSON
+
+All 6 checks still run and log, but only the active 4 count for rewards.
+Selection is deterministic (same seed → same checks) but unpredictable
+(cannot predict without knowing block hash).
+
+Test: python3 test_rip309.py (7 tests, all passing)
+
+Closes #3008
+---
+ node/rip_200_round_robin_1cpu1vote.py      | 237 +++++++++++++++++++-
+ node/rustchain_v2_integrated_v2.2.1_rip200.py |  89 +++++++-
+ 2 files changed, 314 insertions(+), 12 deletions(-)
+
+Key implementation details:
+- Uses SHA-256 for nonce generation with domain separation
+- Seeded random.Random for deterministic selection
+- Backward compatible: enable_rip309 flag (default True)
+- Graceful fallback for legacy miners without fingerprint_data
+- Fail-open on fingerprint parse errors
+
+Wallet for payment: fraktal
